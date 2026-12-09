@@ -22,6 +22,7 @@ use serde_json::Value;
 use xcore::ScalarValue;
 
 /// The language `json-pointer`.
+#[derive(Debug)]
 pub struct JsonPointerLanguage;
 
 impl PathLanguage for JsonPointerLanguage {
@@ -74,7 +75,7 @@ mod tests {
     fn compiled(pointer: &str) -> Box<dyn CompiledExpression> {
         JsonPointerLanguage
             .compile(pointer, &Namespaces::new())
-            .expect("compiles")
+            .expect("the pointer should compile")
     }
 
     #[test]
@@ -83,22 +84,22 @@ mod tests {
         let content = Content::of(&order);
         let read = |p: &str| compiled(p).read(&content);
         assert_eq!(
-            read("/id").expect("reads"),
+            read("/id").expect("the pointer should read"),
             Some(ScalarValue::Text("A1".into()))
         );
         assert_eq!(
-            read("/paid").expect("reads"),
+            read("/paid").expect("the pointer should read"),
             Some(ScalarValue::Bool(false))
         );
         assert_eq!(
-            read("/lines/0/qty").expect("reads"),
+            read("/lines/0/qty").expect("the pointer should read"),
             Some(ScalarValue::Integer(2))
         );
         assert_eq!(
-            read("/lines/0/price").expect("reads"),
+            read("/lines/0/price").expect("the pointer should read"),
             Some(ScalarValue::Decimal(9.5))
         );
-        assert_eq!(read("/nowhere").expect("reads"), None);
+        assert_eq!(read("/nowhere").expect("the pointer should read"), None);
         assert!(read("/lines").is_err());
         assert!(
             JsonPointerLanguage
@@ -112,25 +113,29 @@ mod tests {
         let mut rewriting = Rewriting::of(&stream(ORDER), StreamId::new(2));
         compiled("/paid")
             .write(&mut rewriting, ScalarValue::Bool(true))
-            .expect("writes");
+            .expect("the pointer should write");
         compiled("/ref")
             .write(&mut rewriting, ScalarValue::Text("R7".into()))
-            .expect("adds");
+            .expect("the member should be added");
         assert!(
             compiled("/nowhere/deep")
                 .write(&mut rewriting, ScalarValue::Null)
                 .is_err()
         );
-        let out = rewriting.finish().expect("finishes");
+        let out = rewriting.finish().expect("the rewriting should finish");
         assert_eq!(out.id(), StreamId::new(2));
         assert_eq!(out.media_type(), Some("application/json"));
         let back = Content::of(&out);
         assert_eq!(
-            compiled("/paid").read(&back).expect("reads"),
+            compiled("/paid")
+                .read(&back)
+                .expect("the pointer should read"),
             Some(ScalarValue::Bool(true))
         );
         assert_eq!(
-            compiled("/ref").read(&back).expect("reads"),
+            compiled("/ref")
+                .read(&back)
+                .expect("the pointer should read"),
             Some(ScalarValue::Text("R7".into()))
         );
     }
